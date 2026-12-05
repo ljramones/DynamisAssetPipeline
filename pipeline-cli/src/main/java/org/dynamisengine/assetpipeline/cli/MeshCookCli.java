@@ -34,8 +34,9 @@ public final class MeshCookCli {
         ManifestEntryOut updated = new ManifestEntryOut(
                 result.assetId(),
                 result.typeId(),
-                toUri(outDir, result.assetId()),
-                List.of()
+                toUri(outDir, result.cookedFile()),
+                result.dependencies(),
+                result.digest().hex()
         );
 
         List<ManifestEntryOut> merged = new ArrayList<>();
@@ -56,9 +57,9 @@ public final class MeshCookCli {
         ManifestWriter.write(new ManifestOut(current.version(), merged), manifestPath);
     }
 
-    private static String toUri(Path outDir, String assetId) {
+    private static String toUri(Path outDir, Path cookedFile) {
         String outPrefix = outDir.getFileName() == null ? "cooked" : outDir.getFileName().toString();
-        return (outPrefix + "/" + assetId + ".dmesh").replace('\\', '/');
+        return (outPrefix + "/" + outDir.relativize(cookedFile)).replace('\\', '/');
     }
 
     private static CookProfile parseProfile(String profile) {

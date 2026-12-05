@@ -1,69 +1,86 @@
 package org.dynamisengine.assetpipeline.core.mesh;
 
-import org.dynamisengine.assetpipeline.api.CookProfile;
 import org.dynamisengine.assetpipeline.api.mesh.MeshCookRequest;
 import org.dynamisengine.assetpipeline.api.mesh.MeshCookResult;
-import org.dynamisengine.assetpipeline.core.mesh.io.DmeshWriter;
 import org.dynamisengine.meshforge.api.Packers;
 import org.dynamisengine.meshforge.api.Pipelines;
-import org.dynamisengine.meshforge.core.mesh.MeshData;
 import org.dynamisengine.meshforge.loader.MeshLoaders;
-import org.dynamisengine.meshforge.pack.buffer.PackedMesh;
+import org.dynamisengine.meshforge.loader.MeshLoadOptions;
+import org.dynamisengine.meshforge.mgi.MgiPackedMeshCodec;
 import org.dynamisengine.meshforge.pack.packer.MeshPacker;
+import org.dynamisengine.meshforge.pack.spec.PackSpec;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
+import java.nio.file.StandardCopyOption;
+import org.dynamisengine.content.api.manifest.ContentDigest;
 import java.util.List;
+import java.util.Objects;
 
 public final class MeshCooker {
-    public static final String TYPE_ID = "mesh.packed.dmesh.v0";
+    public static final String TYPE_ID = MgiPackedMeshCodec.TYPE_ID;
+    private final MeshLoaders loaders;
+
+    public MeshCooker() {
+        this(MeshLoaders.defaults());
+    }
+
+    public MeshCooker(MeshLoaders loaders) {
+        this.loaders = Objects.requireNonNull(loaders);
+    }
 
     public MeshCookResult cook(MeshCookRequest request) throws IOException {
-        MeshData loaded = MeshLoaders.defaults().load(request.sourceFile());
-        MeshData processed = switch (request.profile()) {
-            case REALTIME_FAST -> Pipelines.realtimeFast(loaded);
-            case REALTIME_FULL -> Pipelines.realtime(loaded);
-        };
+        return cook(request, switch (request.profile()) {
+            case REALTIME_FAST -> Packers.realtimeFast();
+            case REALTIME_FULL -> Packers.realtime();
+        });
+    }
 
-        PackedMesh packed = switch (request.profile()) {
-            case REALTIME_FAST -> MeshPacker.pack(processed, Packers.realtimeFast());
-            case REALTIME_FULL -> MeshPacker.pack(processed, Packers.realtime());
+    /** Cooks with a caller-supplied layout, including meshlet-enabled packing. */
+    public MeshCookResult cook(MeshCookRequest request, PackSpec spec) throws IOException {
+        Path output = request.outputDir().resolve(request.assetId() + ".mgi");
+        Path stampFile = output.resolveSibling(output.getFileName() + ".stamp");
+        String pipeline = switch (request.profile()) {
+            case REALTIME_FAST -> Pipelines.realtimeFastIdentity();
+            case REALTIME_FULL -> Pipelines.realtimeIdentity();
         };
-
-        Path outputPath = outputPathFor(request.outputDir(), request.assetId());
-        Files.createDirectories(outputPath.getParent());
-        try (var out = Files.newOutputStream(outputPath)) {
-            DmeshWriter.write(packed, out);
+        var stamp = new CookStamp(request.sourceFile(), Pipelines.BAKE_VERSION, loaders.cacheIdentity(), pipeline, spec.stableHash());
+        ContentDigest digest = stamp.reusableDigest(stampFile, output);
+        if (digest == null) {
+            var options = MeshLoadOptions.builder().onExternalBuffer(stamp::observeExternal).build();
+            var mesh = loaders.load(request.sourceFile(), options);
+            var prepared = switch (request.profile()) {
+                case REALTIME_FAST -> Pipelines.realtimeFast(mesh);
+                case REALTIME_FULL -> Pipelines.realtime(mesh);
+            };
+            var packed = MeshPacker.pack(prepared, spec);
+            var bounds = prepared.boundsOrNull();
+            var bytes = MgiPackedMeshCodec.write(packed, bounds == null ? null : bounds.aabb());
+            digest = ContentDigest.sha256(bytes);
+            stamp.verifyInputs();
+            publish(output, stampFile, bytes, stamp, digest);
         }
-
-        byte[] cookedBytes = Files.readAllBytes(outputPath);
-        return new MeshCookResult(
-                request.assetId(),
-                TYPE_ID,
-                outputPath,
-                truncatedSha256ToLong(cookedBytes),
-                List.of()
-        );
+        return new MeshCookResult(request.assetId(), TYPE_ID, output, digest, List.of());
     }
 
-    private static Path outputPathFor(Path outputDir, String assetId) {
-        return outputDir.resolve(assetId + ".dmesh");
-    }
-
-    private static long truncatedSha256ToLong(byte[] data) {
+    private static void publish(Path output, Path stampFile, byte[] bytes, CookStamp stamp, ContentDigest digest) throws IOException {
+        Path dir = output.toAbsolutePath().getParent();
+        Files.createDirectories(dir);
+        Path meshTmp = Files.createTempFile(dir, ".mesh-", ".tmp");
         try {
-            MessageDigest digest = MessageDigest.getInstance("SHA-256");
-            byte[] hash = digest.digest(data);
-            long value = 0L;
-            for (int i = 0; i < Long.BYTES; i++) {
-                value = (value << 8) | (hash[i] & 0xffL);
+            Path stampTmp = Files.createTempFile(dir, ".stamp-", ".tmp");
+            try {
+                Files.write(meshTmp, bytes);
+                stamp.write(stampTmp, digest);
+                // Readers verify the digest, including between these renames or after an interrupted cook.
+                Files.move(meshTmp, output, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+                Files.move(stampTmp, stampFile, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+            } finally {
+                Files.deleteIfExists(stampTmp);
             }
-            return value;
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException("SHA-256 unavailable", e);
+        } finally {
+            Files.deleteIfExists(meshTmp);
         }
     }
 }

@@ -37,7 +37,25 @@ jobs:
           curl -fsSL --retry 3 -o "$archive" "https://github.com/ljramones/dynamis-parent/releases/download/v1.0.1/$archive"
           echo "255cb2855ca4829ac965c10b99d61c046fd1b9b4b0f46ddaaade1c54ed761bff  $archive" | shasum -a 256 -c -
           unzip -q "$archive"
-          sh dynamis-parent-1.0.1/install.sh "-Dmaven.repo.local=$MAVEN_REPOSITORY"
+          cp -R dynamis-parent-1.0.1/repository/. "$MAVEN_REPOSITORY/"
+      - name: Install dynamis-parent 1.0.0
+        shell: bash
+        run: |
+          cd "$(mktemp -d "$RUNNER_TEMP/bundle.XXXXXXXX")"
+          archive=dynamis-parent-1.0.0-maven.zip
+          curl -fsSL --retry 3 -o "$archive" "https://github.com/ljramones/dynamis-parent/releases/download/v1.0.0/$archive"
+          echo "aa59dbece47f3cfc6355a8394d5295f3a96a9f95dde858fb4f503e001b824606  $archive" | shasum -a 256 -c -
+          unzip -q "$archive"
+          cp -R dynamis-parent-1.0.0/repository/. "$MAVEN_REPOSITORY/"
+      - name: Install DynamisCore 1.0.0
+        shell: bash
+        run: |
+          cd "$(mktemp -d "$RUNNER_TEMP/bundle.XXXXXXXX")"
+          archive=dynamis-core-1.0.0-maven.zip
+          curl -fsSL --retry 3 -o "$archive" "https://github.com/ljramones/DynamisCore/releases/download/maven-1.0.0/$archive"
+          echo "427f3e8d4a4adb637089de4dfa851701ba54cd9265f84851ed55fa51e5674702  $archive" | shasum -a 256 -c -
+          unzip -q "$archive"
+          cp -R dynamis-core-1.0.0/repository/. "$MAVEN_REPOSITORY/"
       - name: Install Vectrix 4.1.0
         shell: bash
         run: |
@@ -46,14 +64,23 @@ jobs:
           curl -fsSL --retry 3 -o "$archive" "https://github.com/ljramones/vectrix/releases/download/v4.1.0/$archive"
           echo "ec7321e0e8c98859a84167aec7307f6880d1246f1b096841cee627be6c47abc8  $archive" | shasum -a 256 -c -
           unzip -qo "$archive"
-          sh vectrix-4.1.0/install.sh
-      - name: Install MeshForge 1.3.0
+          cp -R vectrix-4.1.0/repository/. "$MAVEN_REPOSITORY/"
+      - name: Install MeshForge 2.0.0-alpha.2
         shell: bash
         run: |
           cd "$RUNNER_TEMP"
-          archive=meshforge-1.3.0-maven.zip
-          curl -fsSL --retry 3 -o "$archive" "https://github.com/ljramones/MeshForge/releases/download/v1.3.0/$archive"
-          echo "74b535df7f3503427d4c56349f0954869d05a3dafc634c706d812e9ab15d1f06  $archive" | shasum -a 256 -c -
+          archive=meshforge-2.0.0-alpha.2-maven.zip
+          curl -fsSL --retry 3 -o "$archive" "https://github.com/ljramones/MeshForge/releases/download/v2.0.0-alpha.2/$archive"
+          echo "2d201c833c3bb7e9ea3457b54c04806611bcd33c92644ae6c106fd173a051df1  $archive" | shasum -a 256 -c -
           unzip -qo "$archive"
-          sh meshforge-1.3.0/install.sh
+          cp -R meshforge-2.0.0-alpha.2/repository/. "$MAVEN_REPOSITORY/"
+      - name: Install DynamisContent 1.1.0-alpha.1
+        shell: bash
+        run: |
+          cd "$(mktemp -d "$RUNNER_TEMP/bundle.XXXXXXXX")"
+          archive=dynamis-content-1.1.0-alpha.1-maven.zip
+          curl -fsSL --retry 3 -o "$archive" "https://github.com/ljramones/DynamisContent/releases/download/v1.1.0-alpha.1/$archive"
+          echo "b949419b5ea90fb786b6a1dc3723bb3e378b5f9a47a7ef3d4bc3ad30f6498d88  $archive" | shasum -a 256 -c -
+          unzip -q "$archive"
+          cp -R dynamis-content-1.1.0-alpha.1/repository/. "$MAVEN_REPOSITORY/"
       - run: mvn -B -ntp verify

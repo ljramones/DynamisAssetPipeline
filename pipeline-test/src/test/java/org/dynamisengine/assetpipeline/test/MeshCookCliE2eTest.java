@@ -39,7 +39,7 @@ class MeshCookCliE2eTest {
 
         MeshCookCli.main(args);
 
-        Path cookedFile = cookedDir.resolve("mesh/props/crate.dmesh");
+        Path cookedFile = cookedDir.resolve("mesh/props/crate.mgi");
         assertTrue(Files.exists(cookedFile));
         assertTrue(Files.exists(manifest));
 
@@ -60,8 +60,10 @@ class MeshCookCliE2eTest {
 
         JsonNode entry = root.get("entries").get(0);
         assertEquals("mesh/props/crate", entry.get("id").asText());
-        assertEquals("mesh.packed.dmesh.v0", entry.get("typeId").asText());
-        assertEquals("cooked/mesh/props/crate.dmesh", entry.get("uri").asText());
+        assertEquals("mesh.mgi.v2", entry.get("typeId").asText());
+        assertEquals("cooked/mesh/props/crate.mgi", entry.get("uri").asText());
+        var expected = java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(secondCook));
+        assertEquals(expected, entry.path("digest").asText(), "Manifest must identify the entire cooked file");
         assertEquals(0, entry.get("dependencies").size());
     }
 }

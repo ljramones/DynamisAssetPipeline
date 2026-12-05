@@ -1,5 +1,7 @@
 package org.dynamisengine.assetpipeline.api.manifest;
 
+import org.dynamisengine.content.api.manifest.ContentDigest;
+
 import java.util.List;
 import java.util.Objects;
 
@@ -7,7 +9,8 @@ public record ManifestEntryOut(
         String id,
         String typeId,
         String uri,
-        List<String> dependencies
+        List<String> dependencies,
+        String digest
 ) {
     public ManifestEntryOut {
         Objects.requireNonNull(id, "id");
@@ -25,6 +28,7 @@ public record ManifestEntryOut(
             throw new IllegalArgumentException("uri must not be blank");
         }
 
+        digest = new ContentDigest(digest).hex();
         dependencies = List.copyOf(dependencies);
     }
 }
