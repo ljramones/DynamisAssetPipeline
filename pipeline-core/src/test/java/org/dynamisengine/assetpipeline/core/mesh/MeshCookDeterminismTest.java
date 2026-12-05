@@ -3,18 +3,15 @@ package org.dynamisengine.assetpipeline.core.mesh;
 import org.dynamisengine.assetpipeline.api.CookProfile;
 import org.dynamisengine.assetpipeline.api.mesh.MeshCookRequest;
 import org.dynamisengine.assetpipeline.api.mesh.MeshCookResult;
-import org.dynamisengine.assetpipeline.core.mesh.io.DmeshReader;
-import org.dynamisengine.assetpipeline.core.mesh.io.DmeshWriter;
 import org.junit.jupiter.api.Test;
 
-import java.io.ByteArrayInputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-class DmeshDeterminismTest {
+class MeshCookDeterminismTest {
 
     @Test
     void cookingSameSourceProducesIdenticalBytesAndHash() throws Exception {
@@ -51,10 +48,7 @@ class DmeshDeterminismTest {
         assertArrayEquals(bytes1, bytes2);
         assertEquals(result1.contentHash64(), result2.contentHash64());
 
-        var parsed = DmeshReader.read(new ByteArrayInputStream(bytes1));
-        assertArrayEquals(DmeshWriter.MAGIC, parsed.magic());
-        assertEquals(DmeshWriter.FORMAT_VERSION, parsed.formatVersion());
-        assertEquals(0, parsed.flags());
-        assertEquals(parsed.payloadLength(), parsed.payload().length);
+        assertEquals("mesh.mgi.v2", result1.typeId());
+        assertEquals("triangle.mgi", result1.cookedFile().getFileName().toString());
     }
 }
