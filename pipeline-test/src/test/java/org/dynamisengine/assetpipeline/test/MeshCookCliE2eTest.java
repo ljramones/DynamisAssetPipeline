@@ -62,6 +62,8 @@ class MeshCookCliE2eTest {
         assertEquals("mesh/props/crate", entry.get("id").asText());
         assertEquals("mesh.mgi.v2", entry.get("typeId").asText());
         assertEquals("cooked/mesh/props/crate.mgi", entry.get("uri").asText());
+        var expected = java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(secondCook));
+        assertEquals(expected, entry.path("digest").asText(), "Manifest must identify the entire cooked file");
         assertEquals(0, entry.get("dependencies").size());
     }
 }
