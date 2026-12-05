@@ -35,7 +35,8 @@ public final class MeshCookCli {
                 result.assetId(),
                 result.typeId(),
                 toUri(outDir, result.cookedFile()),
-                List.of()
+                result.dependencies(),
+                result.digest().hex()
         );
 
         List<ManifestEntryOut> merged = new ArrayList<>();

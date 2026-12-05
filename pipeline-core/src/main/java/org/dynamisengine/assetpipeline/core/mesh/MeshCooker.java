@@ -14,7 +14,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
-import java.util.HexFormat;
+import org.dynamisengine.content.api.manifest.ContentDigest;
 import java.util.List;
 import java.util.Objects;
 
@@ -46,7 +46,7 @@ public final class MeshCooker {
             case REALTIME_FULL -> Pipelines.realtimeIdentity();
         };
         var stamp = new CookStamp(request.sourceFile(), Pipelines.BAKE_VERSION, loaders.cacheIdentity(), pipeline, spec.stableHash());
-        String digest = stamp.reusableDigest(stampFile, output);
+        ContentDigest digest = stamp.reusableDigest(stampFile, output);
         if (digest == null) {
             var options = MeshLoadOptions.builder().onExternalBuffer(stamp::observeExternal).build();
             var mesh = loaders.load(request.sourceFile(), options);
@@ -57,15 +57,14 @@ public final class MeshCooker {
             var packed = MeshPacker.pack(prepared, spec);
             var bounds = prepared.boundsOrNull();
             var bytes = MgiPackedMeshCodec.write(packed, bounds == null ? null : bounds.aabb());
-            digest = HexFormat.of().formatHex(CookStamp.sha256().digest(bytes));
+            digest = ContentDigest.sha256(bytes);
             stamp.verifyInputs();
             publish(output, stampFile, bytes, stamp, digest);
         }
-        long hash = Long.parseUnsignedLong(digest.substring(0, 16), 16);
-        return new MeshCookResult(request.assetId(), TYPE_ID, output, hash, List.of());
+        return new MeshCookResult(request.assetId(), TYPE_ID, output, digest, List.of());
     }
 
-    private static void publish(Path output, Path stampFile, byte[] bytes, CookStamp stamp, String digest) throws IOException {
+    private static void publish(Path output, Path stampFile, byte[] bytes, CookStamp stamp, ContentDigest digest) throws IOException {
         Path dir = output.toAbsolutePath().getParent();
         Files.createDirectories(dir);
         Path meshTmp = Files.createTempFile(dir, ".mesh-", ".tmp");

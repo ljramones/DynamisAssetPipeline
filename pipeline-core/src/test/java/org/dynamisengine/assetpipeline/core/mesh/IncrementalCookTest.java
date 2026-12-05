@@ -66,7 +66,7 @@ class IncrementalCookTest {
         assertNotEquals(MARKER, Files.getLastModifiedTime(output));
         var alternate = cooker.cook(full, Packers.debug());
         byte[] expected = Files.readAllBytes(output);
-        assertNotEquals(cooked.contentHash64(), alternate.contentHash64());
+        assertNotEquals(cooked.digest(), alternate.digest());
         Files.write(output, new byte[]{0});
         assertEquals(alternate, cooker.cook(full, Packers.debug()));
         assertArrayEquals(expected, Files.readAllBytes(output));
@@ -105,7 +105,7 @@ class IncrementalCookTest {
         Files.write(bin, data.array());
         Files.setLastModifiedTime(bin, MARKER);
         var second = cooker.cook(request);
-        assertNotEquals(first.contentHash64(), second.contentHash64());
+        assertNotEquals(first.digest(), second.digest());
         assertEquals(sourceTime, Files.getLastModifiedTime(source));
         Files.delete(bin);
         assertThrows(IOException.class, () -> cooker.cook(request));

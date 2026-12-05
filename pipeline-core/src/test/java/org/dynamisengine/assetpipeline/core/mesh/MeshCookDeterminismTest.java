@@ -46,7 +46,8 @@ class MeshCookDeterminismTest {
         byte[] bytes2 = Files.readAllBytes(result2.cookedFile());
 
         assertArrayEquals(bytes1, bytes2);
-        assertEquals(result1.contentHash64(), result2.contentHash64());
+        assertEquals(result1.digest(), result2.digest());
+        assertEquals(org.dynamisengine.content.api.manifest.ContentDigest.sha256(result1.cookedFile()), result1.digest());
 
         assertEquals("mesh.mgi.v2", result1.typeId());
         assertEquals("triangle.mgi", result1.cookedFile().getFileName().toString());

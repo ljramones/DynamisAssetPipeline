@@ -1,14 +1,13 @@
 package org.dynamisengine.assetpipeline.core.mesh;
 
+import org.dynamisengine.content.api.manifest.ContentDigest;
+
 import org.dynamisengine.meshforge.loader.GltfMeshLoader;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.BasicFileAttributes;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
-import java.util.HexFormat;
 import java.util.Properties;
 
 /** Build provenance kept beside the distributable MGI. External URIs resolve relative to the source. */
@@ -29,7 +28,7 @@ final class CookStamp {
     }
 
     /** Returns the verified cooked digest, or null when the output needs a new bake. */
-    String reusableDigest(Path stamp, Path cooked) {
+    ContentDigest reusableDigest(Path stamp, Path cooked) {
         if (!Files.isRegularFile(stamp) || !Files.isRegularFile(cooked)) return null;
         var saved = new Properties();
         try (var input = Files.newInputStream(stamp)) {
@@ -41,12 +40,8 @@ final class CookStamp {
             if (!Long.toString(dependencies).equals(saved.getProperty("dependencyCount")) || !dependenciesMatch(saved)) return null;
             String expected = saved.getProperty(DIGEST);
             if (expected == null) return null;
-            try (var bytes = Files.newInputStream(cooked)) {
-                var sha = sha256();
-                byte[] buffer = new byte[32 * 1024];
-                for (int count; (count = bytes.read(buffer)) >= 0;) sha.update(buffer, 0, count);
-                return expected.equals(HexFormat.of().formatHex(sha.digest())) ? expected : null;
-            }
+            var digest = new ContentDigest(expected);
+            return digest.equals(ContentDigest.sha256(cooked)) ? digest : null;
         } catch (IOException | IllegalArgumentException invalidStamp) {
             return null;
         }
@@ -74,20 +69,12 @@ final class CookStamp {
         return true;
     }
 
-    void write(Path path, String digest) throws IOException {
-        fields.setProperty(DIGEST, digest);
+    void write(Path path, ContentDigest digest) throws IOException {
+        fields.setProperty(DIGEST, digest.hex());
         long count = fields.stringPropertyNames().stream().filter(k -> k.startsWith(DEPENDENCY)).count();
         fields.setProperty("dependencyCount", Long.toString(count));
         try (var out = Files.newOutputStream(path)) {
             fields.store(out, "Mesh cook inputs");
-        }
-    }
-
-    static MessageDigest sha256() {
-        try {
-            return MessageDigest.getInstance("SHA-256");
-        } catch (NoSuchAlgorithmException e) {
-            throw new AssertionError(e);
         }
     }
 
