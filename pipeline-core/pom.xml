@@ -22,12 +22,17 @@
         <dependency>
             <groupId>org.dynamisengine</groupId>
             <artifactId>meshforge</artifactId>
-            <version>1.3.0</version>
+            <version>${meshforge.version}</version>
         </dependency>
         <dependency>
             <groupId>org.dynamisengine</groupId>
             <artifactId>meshforge-loader</artifactId>
-            <version>1.3.0</version>
+            <version>${meshforge.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.dynamisengine</groupId>
+            <artifactId>meshforge-mgi</artifactId>
+            <version>${meshforge.version}</version>
         </dependency>
         <dependency>
             <groupId>org.junit.jupiter</groupId>
